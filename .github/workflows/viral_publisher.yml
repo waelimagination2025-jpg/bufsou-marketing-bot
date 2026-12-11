@@ -1,28 +1,48 @@
-name: BUFSOU Omni-Channel Autopilot Engine
+name: BUFSOU Video Ad Preview (Manual and Owner-Gated)
+
 on:
-  schedule:
-    - cron: '0 */6 * * *' 
-  workflow_dispatch: 
+  workflow_dispatch:
+    inputs:
+      authorize_paid_api_usage:
+        description: "I approve the configured OpenAI and Pexels API usage for this preview run"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
-  omni-build-and-deploy:
+  video-preview:
+    if: \${{ inputs.authorize_paid_api_usage == true }}
     runs-on: ubuntu-latest
     steps:
-    - name: Checkout Code Base
-      uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-    - name: Set up Python Runtime
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.10'
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
 
-    - name: Install System Utilities & FFmpeg
-      run: |
-        pip install -r requirements.txt
-        sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install FFmpeg and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
 
-    - name: Execute Autonomous Omni-Channel Pipeline
-      env:
-        OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
-      run: python auto_shorts_engine.py
+      - name: Generate local video preview only
+        env:
+          OPENAI_API_KEY: \${{ secrets.OPENAI_API_KEY }}
+          PEXELS_API_KEY: \${{ secrets.PEXELS_API_KEY }}
+          PRODUCT_NAME: \${{ vars.PRODUCT_NAME }}
+          PRODUCT_FACTS: \${{ vars.PRODUCT_FACTS }}
+        run: python auto_shorts_engine.py
+
+      - name: Upload review-only video preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: bufsou-video-ad-preview
+          path: outputs/ad-previews/
+          if-no-files-found: error
