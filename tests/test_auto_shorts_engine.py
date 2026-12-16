@@ -66,6 +66,27 @@ class ExtractPexelsVideoUrlTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no valid HTTPS"):
             extract_pexels_video_url(payload)
 
+    def test_rejects_video_url_with_embedded_credentials(self):
+        payload = {"videos": [{"video_files": [
+            {"link": "https://user:pass@cdn.example/video.mp4", "file_type": "video/mp4"}
+        ]}]}
+        with self.assertRaisesRegex(ValueError, "no valid HTTPS"):
+            extract_pexels_video_url(payload)
+
+    def test_rejects_non_mp4_media_without_mp4_metadata(self):
+        payload = {"videos": [{"video_files": [
+            {"link": "https://cdn.example/stream.m3u8"}
+        ]}]}
+        with self.assertRaisesRegex(ValueError, "no valid HTTPS"):
+            extract_pexels_video_url(payload)
+
+    def test_rejects_whitespace_padded_video_url(self):
+        payload = {"videos": [{"video_files": [
+            {"link": " https://cdn.example/video.mp4 "}
+        ]}]}
+        with self.assertRaisesRegex(ValueError, "no valid HTTPS"):
+            extract_pexels_video_url(payload)
+
     def test_pipeline_disables_paid_calls_by_default(self):
         with patch.dict(os.environ, {"ENABLE_PAID_API_CALLS": "false"}):
             with self.assertRaisesRegex(RuntimeError, "External API calls are disabled"):
