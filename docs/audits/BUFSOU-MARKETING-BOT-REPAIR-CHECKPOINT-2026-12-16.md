@@ -3,7 +3,7 @@ Date: 2026-12-16
 Repository: waelimagination2025-jpg/bufsou-marketing-bot
 Base: main @ 5c9438f855ca71dcc687b1a16f5319cc38266b7c
 Working branch: fix/bufsou-marketing-bot-pipeline-20261216
-Current HEAD: 601ed90d7364df775f2c718d84ff6e6b59917d50
+Current HEAD at source readback: 601ed90d7364df775f2c718d84ff6e6b59917d50
 
 ## Implemented source changes
 1. `Organic Cream Project/app.py`
@@ -24,12 +24,13 @@ Current HEAD: 601ed90d7364df775f2c718d84ff6e6b59917d50
 
 ## Verification
 - GitHub writes succeeded; app source, new tests, engine, and this checkpoint were read back from the working branch.
-- The four campaign-planner tests were executed in an isolated local Python unittest harness using byte-for-byte source/test content fetched from the branch: 4/4 PASS.
-- This isolated harness is not a checkout of the repository and does not validate repository packaging or integration.
-- `auto_shorts_engine.py` tests: NOT RUN; imports/dependencies and external API behavior were not exercised.
-- Full repository test suite, workflow dispatch, video generation/download, and platform publishing: NOT RUN.
+- The four campaign-planner tests were previously executed in an isolated local Python unittest harness using the fetched branch source/test content: 4/4 PASS.
+- In this follow-up isolated harness, the five auto-shorts tests passed 5/5. The harness reconstructed the fetched engine/test logic in a temporary local directory; unavailable `openai` and `edge_tts` imports were stubbed, while requests calls were mocked by the tests. This verifies the tested logic paths, not repository checkout fidelity or SDK compatibility.
+- Combined isolated test evidence: 9/9 across two separate harness runs (4 campaign-planner + 5 auto-shorts).
+- This is not a repository checkout and does not validate repository packaging, full dependency installation, integration, or workflow behavior.
+- Live OpenAI/Pexels calls, real video generation/download, full repository test suite, workflow dispatch, and platform publishing: NOT RUN.
 - No external API was called, no credentials were read, and no paid service was used.
 
 ## Acceptance
-Status: SOURCE IMPLEMENTED / STATIC READ-BACK VERIFIED / ISOLATED CAMPAIGN-PLANNER TESTS 4/4 PASS / FULL REPOSITORY VALIDATION PENDING.
+Status: SOURCE IMPLEMENTED / STATIC READ-BACK VERIFIED / ISOLATED CAMPAIGN-PLANNER TESTS 4/4 PASS / ISOLATED AUTO-SHORTS LOGIC TESTS 5/5 PASS / FULL REPOSITORY VALIDATION PENDING.
 Not production-ready. Do not merge, release, publish, or deploy without owner approval.
