@@ -36,6 +36,25 @@ class PexelsResponseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             select_pexels_video_url({"videos": []})
 
+    def test_rejects_non_https_video_links(self):
+        payload = {"videos": [{"video_files": [
+            {"link": "http://cdn.example/video.mp4", "file_type": "video/mp4"}
+        ]}]}
+        with self.assertRaises(ValueError):
+            select_pexels_video_url(payload)
+
+    def test_rejects_non_mp4_video_files(self):
+        payload = {"videos": [{"video_files": [
+            {"link": "https://cdn.example/video.mov", "file_type": "video/quicktime"}
+        ]}]}
+        with self.assertRaises(ValueError):
+            select_pexels_video_url(payload)
+
+    def test_rejects_malformed_video_file_entries(self):
+        payload = {"videos": [None, {"video_files": "not-a-list"}]}
+        with self.assertRaises(ValueError):
+            select_pexels_video_url(payload)
+
 
 class SafetyTests(unittest.IsolatedAsyncioTestCase):
     async def test_default_mode_makes_no_external_calls(self):
