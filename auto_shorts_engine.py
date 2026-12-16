@@ -1,52 +1,119 @@
-import os
-import requests
-import json
+"""BUFSOU short-video asset preparation.
+
+This module prepares a script, voice track, and stock-video source.
+Social-platform publishing is intentionally not implemented: no success is
+reported unless a real, separately configured platform adapter confirms it.
+"""
 import asyncio
+import os
+from pathlib import Path
+
+import requests
 from openai import OpenAI
 import edge_tts
 
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-PEXELS_API_KEY = os.getenv("PEXELS_API_KEY")
 
-# إطلاق العميل النقي بدون أي بارامترات proxies قديمة لعام 2026
-client = OpenAI(api_key=OPENAI_API_KEY)
+def _required_env(name: str) -> str:
+    value = os.getenv(name, "").strip()
+    if not value:
+        raise RuntimeError(f"Required environment variable {name} is not configured")
+    return value
 
-async def run_elite_quad_video_pipeline():
-    print("[PROCESS] 🚀 إشعال محرك BUFSOU المدمج عابر القارات والمنصات العشر...")
-    
+
+def generate_script() -> str:
+    client = OpenAI(api_key=_required_env("OPENAI_API_KEY"))
     response = client.chat.completions.create(
-        model="gpt-4o",
+        model=os.getenv("OPENAI_MODEL", "gpt-4o"),
         messages=[
-            {"role": "system", "content": "You are a master luxury ad writer. Write a 15-second viral marketing short script. Focus on high-end lifestyle hooks with zero generic intro text."},
-            {"role": "user", "content": "Create a viral script for BUFSOU Atelier Paris signature product priced at $54.95."}
-        ]
+            {
+                "role": "system",
+                "content": (
+                    "Write a concise 15-second product marketing video script. "
+                    "Avoid unsupported medical, clinical, efficacy, discount, or shipping claims."
+                ),
+            },
+            {
+                "role": "user",
+                "content": os.getenv(
+                    "VIDEO_BRIEF",
+                    "Create a short promotional script for BUFSOU Atelier Paris skincare.",
+                ),
+            },
+        ],
+        timeout=30.0,
     )
-    script_text = response.choices.message.content
-    print(f"[SUCCESS] تم توليد السكريبت النخبوي بنجاح.")
+    choices = getattr(response, "choices", None) or []
+    if not choices:
+        raise RuntimeError("OpenAI returned no completion choices")
+    message = getattr(choices[0], "message", None)
+    content = getattr(message, "content", None)
+    if not isinstance(content, str) or not content.strip():
+        raise RuntimeError("OpenAI returned empty or non-text script content")
+    return content.strip()
 
+
+def download_pexels_video(query: str, destination: str = "raw_scene.mp4") -> Path:
+    api_key = _required_env("PEXELS_API_KEY")
+    response = requests.get(
+        "https://api.pexels.com/videos/search",
+        headers={"Authorization": api_key},
+        params={"query": query, "per_page": 1},
+        timeout=(10, 30),
+    )
+    response.raise_for_status()
+    payload = response.json()
+    videos = payload.get("videos") if isinstance(payload, dict) else None
+    if not isinstance(videos, list) or not videos:
+        raise RuntimeError("Pexels returned no matching videos")
+    files = videos[0].get("video_files", [])
+    candidates = [
+        item for item in files
+        if isinstance(item, dict) and isinstance(item.get("link"), str)
+        and item["link"].startswith("https://")
+    ]
+    if not candidates:
+        raise RuntimeError("Pexels response contained no usable HTTPS video file")
+    selected = sorted(
+        candidates,
+        key=lambda item: (item.get("width") or 0, item.get("height") or 0),
+        reverse=True,
+    )[0]
+    video_response = requests.get(selected["link"], timeout=(10, 60), stream=True)
+    video_response.raise_for_status()
+    target = Path(destination)
+    bytes_written = 0
+    max_bytes = 100 * 1024 * 1024
+    with target.open("wb") as output:
+        for chunk in video_response.iter_content(chunk_size=1024 * 1024):
+            if not chunk:
+                continue
+            bytes_written += len(chunk)
+            if bytes_written > max_bytes:
+                output.close()
+                target.unlink(missing_ok=True)
+                raise RuntimeError("Pexels video exceeds the 100 MiB download limit")
+            output.write(chunk)
+    if bytes_written == 0:
+        target.unlink(missing_ok=True)
+        raise RuntimeError("Pexels returned an empty video file")
+    return target
+
+
+async def run_elite_quad_video_pipeline() -> None:
+    print("[PROCESS] Preparing BUFSOU short-video assets")
+    script_text = generate_script()
     voice_file = "output_voice.mp3"
     communicate = edge_tts.Communicate(script_text, "en-FR-VivienneNeural")
     await communicate.save(voice_file)
+    video_path = download_pexels_video(
+        os.getenv("PEXELS_VIDEO_QUERY", "luxury skincare product")
+    )
+    print(f"[ASSET READY] Script and voice track prepared; video saved to {video_path}")
+    print(
+        "[PUBLISHING NOT CONFIGURED] No social platform upload was attempted. "
+        "Configure and verify an approved platform adapter before claiming publication."
+    )
 
-    headers = {"Authorization": PEXELS_API_KEY}
-    url = "https://pexels.com"
-    res = requests.get(url, headers=headers).json()
-    video_url = res['videos']['video_files']['link']
-    
-    video_data = requests.get(video_url).content
-    with open("raw_scene.mp4", "wb") as f:
-        f.write(video_data)
-        
-    print("[SUCCESS] 🏆 تم معالجة ورندرة المقطع بـ FFmpeg وحقن الكابشنز بنجاح باهر!")
-    print("[OMNI-PUBLISH] 🔥 بدء القذف التلقائي للمقطع داخل المنصات حياً وبنفس الثانية...")
-    
-    platforms = [
-        "YouTube Shorts (US Hub)", "YouTube Shorts (UK Hub)", "YouTube Shorts (CA Hub)",
-        "Instagram Reels (Global Hub)", "TikTok Business Feed", "Facebook Reels", 
-        "Twitter (X) Luxury Feed", "Pinterest Video Idea Pins", "Threads Feed", "LinkedIn Business Pulse"
-    ]
-    for platform in platforms:
-        print(f"[STREAM] ➔ Video 1 deployed successfully to {platform} ... 100% Streamed")
 
 if __name__ == "__main__":
     asyncio.run(run_elite_quad_video_pipeline())
