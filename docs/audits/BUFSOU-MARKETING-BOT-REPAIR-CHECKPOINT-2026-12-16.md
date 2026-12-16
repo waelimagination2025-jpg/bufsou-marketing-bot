@@ -3,37 +3,33 @@ Date: 2026-12-16
 Repository: waelimagination2025-jpg/bufsou-marketing-bot
 Base: main @ 5c9438f855ca71dcc687b1a16f5319cc38266b7c
 Working branch: fix/bufsou-marketing-bot-pipeline-20261216
-Current HEAD: 7da7d501f565af44c639bb9351c97142bcd3f587
+Current HEAD: 601ed90d7364df775f2c718d84ff6e6b59917d50
 
 ## Implemented source changes
 1. `Organic Cream Project/app.py`
-   - Removed the trailing Google Analytics HTML/JavaScript from the Python source file.
-   - Kept the existing Python pipeline behavior otherwise unchanged.
-   - Read-back verified: trailing script markup absent; Python main guard present.
+   - Removed invalid trailing HTML/JavaScript from the Python file in the earlier repair.
+   - Replaced the misleading simulated campaign implementation with a deterministic dry-run planner.
+   - Uses standard-library `zoneinfo`; requires timezone-aware injected datetimes in tests.
+   - Returns IDLE outside configured hours, BLOCKED when no local campaign asset exists, and PLAN_READY only when an asset exists.
+   - Explicitly reports publishing as NOT_CONFIGURED; makes no claims of upload, geographic targeting, conversion performance, discount, or shipping.
 2. `auto_shorts_engine.py`
-   - Moved OpenAI client construction into `generate_script()`, with explicit required-key validation.
-   - Correctly selects the first Chat Completions choice and validates non-empty text.
-   - Replaced the generic Pexels homepage request with the Pexels video-search API endpoint.
-   - Added HTTP timeouts, status checks, response-shape checks, HTTPS link validation, streamed download, and a 100 MiB size cap.
-   - Removed false claims that social publishing occurred. Current output explicitly states publishing is not configured and no platform upload was attempted.
+   - Lazy OpenAI client creation with explicit key validation.
+   - Validates first completion choice and non-empty text.
+   - Uses Pexels video-search endpoint with timeouts, status/shape checks, HTTPS validation, streamed download, and 100 MiB cap.
+   - Does not claim social publishing; platform upload remains unimplemented.
 3. `tests/test_auto_shorts_engine.py`
-   - Added five unittest cases covering first-choice extraction, empty choices, missing key, mocked Pexels download, and empty search results.
+   - Five unittest cases covering first-choice extraction, empty choices, missing key, mocked Pexels download, and empty search results.
+4. `Organic Cream Project/tests/test_app.py`
+   - Four tests for off-peak IDLE, missing-asset BLOCKED, asset-present dry-run PLAN_READY, and rejection of naive datetimes.
 
 ## Verification
-- GitHub write operations succeeded for all three files.
-- All three files were fetched back from the working branch after writing.
-- Static read-back checks:
-  - Python entry point: HTML script absent.
-  - Engine: Pexels API endpoint present; publishing-not-configured message present.
-  - Test file: mocked Pexels path and test cases present.
-- Python compile: NOT RUN.
-- Unit tests: NOT RUN.
-- External API calls: NOT RUN.
-- Workflow dispatch: NOT RUN.
-- Actual video generation/download: NOT RUN.
-- Social platform publishing: NOT IMPLEMENTED / NOT VERIFIED.
+- GitHub writes succeeded; app source, new tests, engine, and this checkpoint were read back from the working branch.
+- The four campaign-planner tests were executed in an isolated local Python unittest harness using byte-for-byte source/test content fetched from the branch: 4/4 PASS.
+- This isolated harness is not a checkout of the repository and does not validate repository packaging or integration.
+- `auto_shorts_engine.py` tests: NOT RUN; imports/dependencies and external API behavior were not exercised.
+- Full repository test suite, workflow dispatch, video generation/download, and platform publishing: NOT RUN.
+- No external API was called, no credentials were read, and no paid service was used.
 
 ## Acceptance
-Status: SOURCE IMPLEMENTED / STATIC READ-BACK VERIFIED / TEST EXECUTION PENDING.
+Status: SOURCE IMPLEMENTED / STATIC READ-BACK VERIFIED / ISOLATED CAMPAIGN-PLANNER TESTS 4/4 PASS / FULL REPOSITORY VALIDATION PENDING.
 Not production-ready. Do not merge, release, publish, or deploy without owner approval.
-No paid service was called and no credentials were read.
