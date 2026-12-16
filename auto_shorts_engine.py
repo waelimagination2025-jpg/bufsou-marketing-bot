@@ -5,7 +5,9 @@ explicitly set by the operator. This module does not publish to social platforms
 """
 import asyncio
 import os
+from pathlib import Path
 from urllib.parse import urlparse
+from uuid import uuid4
 
 
 def extract_script_text(response):
@@ -57,6 +59,15 @@ def extract_pexels_video_url(payload):
     raise ValueError("Pexels response contains no valid HTTPS video file")
 
 
+def _prepare_output_paths(output_root="outputs/bufsou-video-prep"):
+    """Create a unique run directory so preparation never overwrites prior assets."""
+    root = Path(output_root)
+    root.mkdir(parents=True, exist_ok=True)
+    run_dir = root / uuid4().hex
+    run_dir.mkdir(exist_ok=False)
+    return run_dir / "output_voice.mp3", run_dir / "raw_scene.mp4"
+
+
 def _required_env(name):
     value = os.getenv(name, "").strip()
     if not value:
@@ -73,6 +84,7 @@ async def run_elite_quad_video_pipeline():
 
     openai_api_key = _required_env("OPENAI_API_KEY")
     pexels_api_key = _required_env("PEXELS_API_KEY")
+    voice_path, video_path = _prepare_output_paths()
 
     # Imports are delayed so the validation helpers and unit tests need no
     # third-party packages and cannot accidentally initialize network clients.
@@ -102,8 +114,7 @@ async def run_elite_quad_video_pipeline():
     )
     script_text = extract_script_text(response)
 
-    voice_path = "output_voice.mp3"
-    await edge_tts.Communicate(script_text, "en-FR-VivienneNeural").save(voice_path)
+    await edge_tts.Communicate(script_text, "en-FR-VivienneNeural").save(str(voice_path))
 
     search_response = requests.get(
         "https://api.pexels.com/videos/search",
@@ -119,8 +130,7 @@ async def run_elite_quad_video_pipeline():
     if not video_response.content:
         raise RuntimeError("Pexels returned an empty video asset")
 
-    video_path = "raw_scene.mp4"
-    with open(video_path, "wb") as video_file:
+    with open(video_path, "xb") as video_file:
         video_file.write(video_response.content)
 
     print(f"[PREPARED] Script voice and source video saved: {voice_path}, {video_path}")
