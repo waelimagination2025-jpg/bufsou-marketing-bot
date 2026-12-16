@@ -1,7 +1,14 @@
+import asyncio
+import os
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
-from auto_shorts_engine import extract_pexels_video_url, extract_script_text
+from auto_shorts_engine import (
+    extract_pexels_video_url,
+    extract_script_text,
+    run_elite_quad_video_pipeline,
+)
 
 
 class ExtractScriptTextTests(unittest.TestCase):
@@ -58,6 +65,11 @@ class ExtractPexelsVideoUrlTests(unittest.TestCase):
         payload = {"videos": [{"video_files": [{"link": "javascript:alert(1)"}]}]}
         with self.assertRaisesRegex(ValueError, "no valid HTTPS"):
             extract_pexels_video_url(payload)
+
+    def test_pipeline_disables_paid_calls_by_default(self):
+        with patch.dict(os.environ, {"ENABLE_PAID_API_CALLS": "false"}):
+            with self.assertRaisesRegex(RuntimeError, "External API calls are disabled"):
+                asyncio.run(run_elite_quad_video_pipeline())
 
 
 if __name__ == "__main__":
