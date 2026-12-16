@@ -22,7 +22,7 @@ Branch: `fix/shorts-engine-fail-closed-20261216`
 
 ## Verification
 - Source, tests and audit were read back from GitHub after commit.
-- Exact readback source passed Python bytecode compilation.
-- Exact readback test logic ran in an isolated temporary directory: 7/7 unit tests PASS.
+- A local isolated harness was reconstructed from the read-back source and test logic; Python bytecode compilation passed and 7/7 tests passed.
+- This was a source-equivalent harness, not a full repository checkout or byte-for-byte test run of the remote files.
 - No external API, paid service, media download, advertising or publishing was run.
 - Full repository suite, pinned-dependency integration, production runtime and social publishing remain NOT RUN / NOT IMPLEMENTED.
