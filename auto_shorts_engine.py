@@ -40,9 +40,19 @@ def extract_pexels_video_url(payload):
             if not isinstance(item, dict):
                 continue
             link = item.get("link")
-            parsed = urlparse(link) if isinstance(link, str) else None
-            if parsed and parsed.scheme == "https" and parsed.netloc:
-                if item.get("file_type") in (None, "video/mp4"):
+            parsed = urlparse(link) if isinstance(link, str) and link == link.strip() else None
+            if (
+                parsed
+                and parsed.scheme == "https"
+                and parsed.hostname
+                and parsed.username is None
+                and parsed.password is None
+            ):
+                file_type = item.get("file_type")
+                is_mp4 = file_type == "video/mp4" or (
+                    file_type is None and parsed.path.lower().endswith(".mp4")
+                )
+                if is_mp4:
                     return link
     raise ValueError("Pexels response contains no valid HTTPS video file")
 
