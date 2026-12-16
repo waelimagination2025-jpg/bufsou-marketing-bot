@@ -26,3 +26,9 @@ Branch: `fix/shorts-engine-fail-closed-20261216`
 - This was a source-equivalent harness, not a full repository checkout or byte-for-byte test run of the remote files.
 - No external API, paid service, media download, advertising or publishing was run.
 - Full repository suite, pinned-dependency integration, production runtime and social publishing remain NOT RUN / NOT IMPLEMENTED.
+
+
+## Session148 additional test coverage
+- Added negative tests rejecting non-HTTPS media URLs, non-MP4 assets, and malformed `video_files` entries.
+- The source continues to accept only HTTPS MP4 candidates and raises `ValueError` when no usable candidate exists.
+- Tests were added to the PR branch and read back; no Python test execution or external API call is claimed in Session148.
