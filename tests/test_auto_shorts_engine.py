@@ -1,6 +1,7 @@
 import asyncio
 import os
 import unittest
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -8,6 +9,7 @@ from auto_shorts_engine import (
     extract_pexels_video_url,
     extract_script_text,
     run_elite_quad_video_pipeline,
+    _prepare_output_paths,
 )
 
 
@@ -32,6 +34,20 @@ class ExtractScriptTextTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "no usable"):
             extract_script_text(response)
+
+
+class OutputPathSafetyTests(unittest.TestCase):
+    def test_each_run_gets_a_unique_output_directory(self):
+        with TemporaryDirectory() as root:
+            first_voice, first_video = _prepare_output_paths(root)
+            first_voice.write_text("preserve existing asset", encoding="utf-8")
+            second_voice, second_video = _prepare_output_paths(root)
+
+            self.assertNotEqual(first_voice.parent, second_voice.parent)
+            self.assertNotEqual(first_video, second_video)
+            self.assertEqual(first_voice.read_text(encoding="utf-8"), "preserve existing asset")
+            self.assertFalse(second_voice.exists())
+            self.assertFalse(second_video.exists())
 
 
 class ExtractPexelsVideoUrlTests(unittest.TestCase):
