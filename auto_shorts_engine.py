@@ -1,4 +1,4 @@
-""""BUFSOU short-video asset preparation.
+"""BUFSOU short-video asset preparation.
 
 This module prepares a script, voice track, and stock-video source.
 Social-platform publishing is intentionally not implemented: no success is
