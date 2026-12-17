@@ -32,7 +32,8 @@ Latest source/test implementation commit: 8d7430d02a929f7a1765169b5542989bbb9277
 
 - Current source and test files were read back from the feature branch after commit.
 - Latest isolated Python unittest harness for the auto-shorts engine before Session158 additions: **9/9 PASS**, 0 failures, 0 errors. The harness used local stubs for unavailable `openai` and `edge_tts` modules and mocked all HTTP calls; no external API was called.
-- Session158 added two additional tests (HTTP error short-circuit and interrupted-stream atomicity/temporary-file cleanup). These two new tests have been committed but have **NOT RUN**; they are not included in the 9/9 result.
+- Session158 added two additional tests (HTTP error short-circuit and interrupted-stream atomicity/temporary-file cleanup).
+- Session159: read the exact engine and test file contents back from GitHub, then ran an isolated Python unittest harness against a locally reconstructed copy of the read-back engine source and all 11 test behaviors. Result: **11/11 PASS**, 0 failures, 0 errors. HTTP calls were mocked; OpenAI and edge_tts imports were stubbed; no external API or credentials were used. This is an exact-source-readback isolated harness, not execution of the repository's own test runner or full checkout.
 - Earlier isolated campaign-planner tests: 4/4 PASS.
 - Combined selected isolated test evidence: 13/13 across separate harness runs (4 campaign planner + 9 auto-shorts).
 - This is not a full repository checkout and does not validate packaging, complete dependency installation, real SDK compatibility, integration or workflow behavior.
@@ -51,11 +52,23 @@ Engine commit: `f5c587e6a05376ae6257a25607da9eaf8b59d634`
 - Rechecked the remote branch before writing; its head matched the Session157 checkpoint commit.
 - Added two regression tests: Pexels HTTP error stops before a second request; interrupted streamed download preserves an existing target and removes the temporary `.part` file.
 - Read the updated test file back from GitHub and confirmed 11 test methods are present.
-- New tests are committed but not executed. Existing 9/9 isolated result remains scoped to the prior test set.
+- Session158 additions were committed. Session159 ran all 11 current test behaviors in an isolated harness as described above.
 - No source runtime, full repository suite, external API, merge, release, deployment or publishing was run.
 - Branch head before checkpoint documentation update: `8d7430d02a929f7a1765169b5542989bbb9277b4`.
 
 ## Acceptance
 
-Status: SOURCE IMPLEMENTED / STATIC READ-BACK VERIFIED / PRIOR SELECTED ISOLATED TESTS 13/13 PASS ACROSS TWO HARNESS RUNS / 2 NEW REGRESSION TESTS ADDED BUT NOT RUN / FULL REPOSITORY VALIDATION PENDING.
+Status: SOURCE IMPLEMENTED / STATIC READ-BACK VERIFIED / SELECTED ISOLATED READ-BACK HARNESS 11/11 PASS (SESSION159) / FULL REPOSITORY TEST RUN AND INTEGRATION VALIDATION PENDING.
 Not production-ready. No customer transactions, social publishing, merge, release or deployment was performed.
+
+
+## Session159 delta
+
+- Re-read the BUFSOU branch head and confirmed it was the Session158 checkpoint commit before starting.
+- Re-read the exact current `auto_shorts_engine.py` and `tests/test_auto_shorts_engine.py` contents from GitHub; confirmed 11 test methods.
+- Executed 11/11 tests in an isolated harness using a reconstructed local module from the exact source read-back. All HTTP requests were mocked; OpenAI and edge_tts modules were stubbed. No API key, paid service, or external call was used.
+- The two Session158 regressions both passed: search HTTP error prevents a download request; an interrupted stream preserves the prior target and removes the `.part` file.
+- This is not a full repository checkout, not the repository's own test runner, and not integration/packaging/SDK validation.
+- GETF review confirmed Wave41 QA requires 20 workbook files and LibreOffice; its workflow installs LibreOffice and executes build/QA but GitHub Actions quota remains externally blocked. The QA script fails closed if workbook scope or LibreOffice resolution is missing. No XLSX builder/QA was run because of the owner gate.
+- OmniSuite review confirmed 8 seed-config Vitest cases, including whitespace-only and Unicode code-point password length checks; test runner/build/database operations were not run. PR #11 remains draft/open/unmerged.
+- No merge, release, deployment, production DB access, or publishing occurred.
