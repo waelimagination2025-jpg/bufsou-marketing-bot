@@ -131,10 +131,12 @@ class AutoShortsEngineTests(unittest.TestCase):
             {"link": "https://cdn.example/video.mp4", "width": 640, "height": 360}
         ]}]}
         download = Mock()
-        download.iter_content.side_effect = [
-            [b"partial"],
-            engine.requests.ConnectionError("connection interrupted"),
-        ]
+
+        def interrupted_chunks():
+            yield b"partial"
+            raise engine.requests.ConnectionError("connection interrupted")
+
+        download.iter_content.return_value = interrupted_chunks()
         get.side_effect = [search, download]
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "scene.mp4"
