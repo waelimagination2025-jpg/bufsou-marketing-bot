@@ -9,6 +9,9 @@ from pathlib import Path
 from urllib.parse import urlparse
 from uuid import uuid4
 
+MAX_VIDEO_DOWNLOAD_BYTES = 100 * 1024 * 1024
+VIDEO_DOWNLOAD_CHUNK_BYTES = 1024 * 1024
+
 
 def extract_script_text(response):
     """Extract the first non-empty assistant message from an OpenAI response."""
@@ -59,7 +62,7 @@ def extract_pexels_video_url(payload):
     raise ValueError("Pexels response contains no valid HTTPS video file")
 
 
-def _prepare_output_paths(output_root="outputs/bufsou-video-prep"):
+def prepare_output_paths(output_root="outputs/bufsou-video-prep"):
     """Create a unique run directory so preparation never overwrites prior assets."""
     root = Path(output_root)
     root.mkdir(parents=True, exist_ok=True)
@@ -68,33 +71,97 @@ def _prepare_output_paths(output_root="outputs/bufsou-video-prep"):
     return run_dir / "output_voice.mp3", run_dir / "raw_scene.mp4"
 
 
-def _required_env(name):
+def save_video_response(
+    response,
+    destination,
+    *,
+    max_bytes=MAX_VIDEO_DOWNLOAD_BYTES,
+    chunk_size=VIDEO_DOWNLOAD_CHUNK_BYTES,
+):
+    """Stream an HTTP response to a new file, enforcing a byte limit and cleanup."""
+    if not isinstance(max_bytes, int) or max_bytes <= 0:
+        raise ValueError("max_bytes must be a positive integer")
+    if not isinstance(chunk_size, int) or chunk_size <= 0:
+        raise ValueError("chunk_size must be a positive integer")
+
+    target = Path(destination)
+    created_by_this_call = False
+    bytes_written = 0
+
+    try:
+        response.raise_for_status()
+
+        headers = getattr(response, "headers", {}) or {}
+        content_length = headers.get("Content-Length")
+        if content_length is not None:
+            try:
+                declared_length = int(content_length)
+            except (TypeError, ValueError) as exc:
+                raise RuntimeError("Video response has an invalid Content-Length") from exc
+            if declared_length < 0:
+                raise RuntimeError("Video response has a negative Content-Length")
+            if declared_length > max_bytes:
+                raise RuntimeError("Video exceeds the configured download size limit")
+
+        # Exclusive creation is deliberate: an existing file is never overwritten.
+        with target.open("xb") as output:
+            created_by_this_call = True
+            for chunk in response.iter_content(chunk_size=chunk_size):
+                if not chunk:
+                    continue
+                if not isinstance(chunk, (bytes, bytearray)):
+                    raise RuntimeError("Video response yielded a non-byte content chunk")
+                next_total = bytes_written + len(chunk)
+                if next_total > max_bytes:
+                    raise RuntimeError("Video exceeds the configured download size limit")
+                output.write(chunk)
+                bytes_written = next_total
+
+        if bytes_written == 0:
+            raise RuntimeError("Video response contained no content")
+        return target
+    except BaseException:
+        # Remove only a file this invocation successfully created. Never delete
+        # a pre-existing destination when exclusive creation fails.
+        if created_by_this_call:
+            target.unlink(missing_ok=True)
+        raise
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            try:
+                close()
+            except Exception:
+                pass
+
+
+def required_env(name):
     value = os.getenv(name, "").strip()
     if not value:
         raise RuntimeError(f"Required environment variable is missing: {name}")
     return value
 
 
-async def run_elite_quad_video_pipeline():
+async def run_elite_quad_video_pipeline() -> None:
     if os.getenv("ENABLE_PAID_API_CALLS", "").lower() != "true":
         raise RuntimeError(
             "External API calls are disabled. Set ENABLE_PAID_API_CALLS=true "
             "only after explicit owner authorization and budget approval."
         )
 
-    openai_api_key = _required_env("OPENAI_API_KEY")
-    pexels_api_key = _required_env("PEXELS_API_KEY")
-    voice_path, video_path = _prepare_output_paths()
+    openai_api_key = required_env("OPENAI_API_KEY")
+    pexels_api_key = required_env("PEXELS_API_KEY")
+    voice_path, video_path = prepare_output_paths()
 
-    # Imports are delayed so the validation helpers and unit tests need no
+    # Imports are delayed so validation helpers and unit tests need no
     # third-party packages and cannot accidentally initialize network clients.
     import requests
     import edge_tts
     from openai import OpenAI
 
-    client = OpenAI(api_key=openai_api_key)
+    client = OpenAI(api_key=openai_api_key, timeout=30.0, max_retries=0)
     response = client.chat.completions.create(
-        model="gpt-4o",
+        model=os.getenv("OPENAI_MODEL", "gpt-4o"),
         messages=[
             {
                 "role": "system",
@@ -107,33 +174,31 @@ async def run_elite_quad_video_pipeline():
                 "role": "user",
                 "content": (
                     "Create a short promotional script for BUFSOU Atelier Paris. "
-                    "Do not invent product benefits, discounts, or delivery promises."
+                    "Use only verified product details supplied by the operator."
                 ),
             },
         ],
+        timeout=30.0,
     )
     script_text = extract_script_text(response)
-
     await edge_tts.Communicate(script_text, "en-FR-VivienneNeural").save(str(voice_path))
 
     search_response = requests.get(
         "https://api.pexels.com/videos/search",
         headers={"Authorization": pexels_api_key},
         params={"query": "luxury skincare product", "per_page": 1},
-        timeout=20,
+        timeout=(10, 30),
     )
-    search_response.raise_for_status()
-    video_url = extract_pexels_video_url(search_response.json())
+    try:
+        search_response.raise_for_status()
+        video_url = extract_pexels_video_url(search_response.json())
+    finally:
+        search_response.close()
 
-    video_response = requests.get(video_url, timeout=30)
-    video_response.raise_for_status()
-    if not video_response.content:
-        raise RuntimeError("Pexels returned an empty video asset")
+    video_response = requests.get(video_url, timeout=(10, 60), stream=True)
+    save_video_response(video_response, video_path)
 
-    with open(video_path, "xb") as video_file:
-        video_file.write(video_response.content)
-
-    print(f"[PREPARED] Script voice and source video saved: {voice_path}, {video_path}")
+    print(f"[PREPARED] Script voice and bounded source video saved: {voice_path}, {video_path}")
     print("[NOT PUBLISHED] Rendering, captioning, and platform uploads are not implemented.")
 
 
