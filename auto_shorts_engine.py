@@ -6,11 +6,14 @@ reported unless a real, separately configured platform adapter confirms it.
 """
 import asyncio
 import os
+import tempfile
 from pathlib import Path
 
 import requests
 from openai import OpenAI
 import edge_tts
+
+MAX_VIDEO_BYTES = 100 * 1024 * 1024
 
 
 def _required_env(name: str) -> str:
@@ -53,22 +56,27 @@ def generate_script() -> str:
 
 
 def download_pexels_video(query: str, destination: str = "raw_scene.mp4") -> Path:
+    if not isinstance(query, str) or not query.strip():
+        raise ValueError("A non-empty video search query is required")
     api_key = _required_env("PEXELS_API_KEY")
     response = requests.get(
         "https://api.pexels.com/videos/search",
         headers={"Authorization": api_key},
-        params={"query": query, "per_page": 1},
+        params={"query": query.strip(), "per_page": 1},
         timeout=(10, 30),
     )
     response.raise_for_status()
     payload = response.json()
     videos = payload.get("videos") if isinstance(payload, dict) else None
-    if not isinstance(videos, list) or not videos:
+    if not isinstance(videos, list) or not videos or not isinstance(videos[0], dict):
         raise RuntimeError("Pexels returned no matching videos")
-    files = videos[0].get("video_files", [])
+    files = videos[0].get("video_files")
+    if not isinstance(files, list):
+        raise RuntimeError("Pexels response contained an invalid video file list")
     candidates = [
         item for item in files
-        if isinstance(item, dict) and isinstance(item.get("link"), str)
+        if isinstance(item, dict)
+        and isinstance(item.get("link"), str)
         and item["link"].startswith("https://")
     ]
     if not candidates:
@@ -80,23 +88,33 @@ def download_pexels_video(query: str, destination: str = "raw_scene.mp4") -> Pat
     )[0]
     video_response = requests.get(selected["link"], timeout=(10, 60), stream=True)
     video_response.raise_for_status()
+
     target = Path(destination)
+    temporary_path = None
     bytes_written = 0
-    max_bytes = 100 * 1024 * 1024
-    with target.open("wb") as output:
-        for chunk in video_response.iter_content(chunk_size=1024 * 1024):
-            if not chunk:
-                continue
-            bytes_written += len(chunk)
-            if bytes_written > max_bytes:
-                output.close()
-                target.unlink(missing_ok=True)
-                raise RuntimeError("Pexels video exceeds the 100 MiB download limit")
-            output.write(chunk)
-    if bytes_written == 0:
-        target.unlink(missing_ok=True)
-        raise RuntimeError("Pexels returned an empty video file")
-    return target
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", prefix=f".{target.name}.", suffix=".part",
+            dir=str(target.parent), delete=False,
+        ) as output:
+            temporary_path = Path(output.name)
+            for chunk in video_response.iter_content(chunk_size=1024 * 1024):
+                if not chunk:
+                    continue
+                bytes_written += len(chunk)
+                if bytes_written > MAX_VIDEO_BYTES:
+                    raise RuntimeError("Pexels video exceeds the 100 MiB download limit")
+                output.write(chunk)
+            output.flush()
+            os.fsync(output.fileno())
+        if bytes_written == 0:
+            raise RuntimeError("Pexels returned an empty video file")
+        os.replace(temporary_path, target)
+        temporary_path = None
+        return target
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
 async def run_elite_quad_video_pipeline() -> None:

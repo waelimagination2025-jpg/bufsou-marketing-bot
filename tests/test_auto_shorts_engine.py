@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import auto_shorts_engine as engine
@@ -42,14 +43,11 @@ class AutoShortsEngineTests(unittest.TestCase):
         download = Mock()
         download.iter_content.return_value = [b"video-bytes"]
         get.side_effect = [search, download]
-
         with tempfile.TemporaryDirectory() as tmp:
             target = os.path.join(tmp, "scene.mp4")
             result = engine.download_pexels_video("skincare", target)
             self.assertEqual(str(result), target)
-            with open(target, "rb") as video:
-                self.assertEqual(video.read(), b"video-bytes")
-
+            self.assertEqual(Path(target).read_bytes(), b"video-bytes")
         self.assertEqual(get.call_args_list[0].args[0], "https://api.pexels.com/videos/search")
         self.assertEqual(get.call_args_list[1].args[0], "https://cdn.example/video.mp4")
 
@@ -61,6 +59,58 @@ class AutoShortsEngineTests(unittest.TestCase):
         get.return_value = response
         with self.assertRaisesRegex(RuntimeError, "no matching videos"):
             engine.download_pexels_video("missing")
+
+    def test_pexels_rejects_empty_query_before_network(self):
+        with patch.object(engine.requests, "get") as get:
+            with self.assertRaisesRegex(ValueError, "non-empty"):
+                engine.download_pexels_video(" ")
+        get.assert_not_called()
+
+    @patch.dict(os.environ, {"PEXELS_API_KEY": "test-key"}, clear=True)
+    @patch.object(engine.requests, "get")
+    def test_pexels_preserves_existing_target_when_download_fails(self, get):
+        search = Mock()
+        search.json.return_value = {"videos": [{"video_files": [
+            {"link": "https://cdn.example/video.mp4", "width": 640, "height": 360}
+        ]}]}
+        download = Mock()
+        download.iter_content.return_value = [b"partial"]
+        get.side_effect = [search, download]
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "scene.mp4"
+            target.write_bytes(b"previous-good-file")
+            with patch.object(engine, "MAX_VIDEO_BYTES", 3):
+                with self.assertRaisesRegex(RuntimeError, "100 MiB"):
+                    engine.download_pexels_video("skincare", str(target))
+            self.assertEqual(target.read_bytes(), b"previous-good-file")
+            self.assertEqual(list(Path(tmp).glob("*.part")), [])
+
+    @patch.dict(os.environ, {"PEXELS_API_KEY": "test-key"}, clear=True)
+    @patch.object(engine.requests, "get")
+    def test_pexels_rejects_empty_download_without_replacing_target(self, get):
+        search = Mock()
+        search.json.return_value = {"videos": [{"video_files": [
+            {"link": "https://cdn.example/video.mp4", "width": 640, "height": 360}
+        ]}]}
+        download = Mock()
+        download.iter_content.return_value = []
+        get.side_effect = [search, download]
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "scene.mp4"
+            target.write_bytes(b"previous-good-file")
+            with self.assertRaisesRegex(RuntimeError, "empty video"):
+                engine.download_pexels_video("skincare", str(target))
+            self.assertEqual(target.read_bytes(), b"previous-good-file")
+            self.assertEqual(list(Path(tmp).glob("*.part")), [])
+
+    @patch.dict(os.environ, {"PEXELS_API_KEY": "test-key"}, clear=True)
+    @patch.object(engine.requests, "get")
+    def test_pexels_rejects_malformed_video_file_list(self, get):
+        search = Mock()
+        search.json.return_value = {"videos": [{"video_files": "not-a-list"}]}
+        get.return_value = search
+        with self.assertRaisesRegex(RuntimeError, "invalid video file list"):
+            engine.download_pexels_video("skincare")
 
 
 if __name__ == "__main__":
