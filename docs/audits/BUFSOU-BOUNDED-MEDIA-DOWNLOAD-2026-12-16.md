@@ -26,5 +26,5 @@ This isolated repair retains the parent branch's default-off external-service ga
 - No workflow/Actions run, merge, release or deployment was performed.
 
 ## Acceptance
-Status: SOURCE IMPLEMENTED / STATIC READ-BACK VERIFIED / ISOLATED LOGIC TESTS 14/14 PASS / COMPILEALL PASS / FULL REPOSITORY AND LIVE INTEGRATION NOT VERIFIED.
+Status: SOURCE IMPLEMENTED / STATIC READ-BACK VERIFIED / ISOLATED LOGIC TESTS 22/22 PASS / COMPILEALL PASS / FULL REPOSITORY AND LIVE INTEGRATION NOT VERIFIED.
 This is an unmerged candidate. The divergent BUFSOU branches remain untouched. No production or commercial readiness is asserted.
