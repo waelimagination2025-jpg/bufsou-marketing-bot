@@ -4,7 +4,7 @@ Date: 2026-12-17
 Repository: waelimagination2025-jpg/bufsou-marketing-bot
 Base: main @ 5c9438f855ca71dcc687b1a16f5319cc38266b7c
 Working branch: fix/bufsou-marketing-bot-pipeline-20261216
-Current HEAD: f5c587e6a05376ae6257a25607da9eaf8b59d634
+Latest source/test implementation commit: 8d7430d02a929f7a1765169b5542989bbb9277b4
 
 ## Implemented source changes
 
@@ -25,13 +25,14 @@ Current HEAD: f5c587e6a05376ae6257a25607da9eaf8b59d634
    - Does not claim social publishing; platform upload remains unimplemented.
 
 3. Tests
-   - `tests/test_auto_shorts_engine.py`: 9 cases covering OpenAI first-choice extraction, empty choices, missing key, Pexels HTTPS download, empty results, blank query, malformed file list, oversized download preserving an existing file, and empty download preserving an existing file.
+   - `tests/test_auto_shorts_engine.py`: 11 cases covering OpenAI first-choice extraction, empty choices, missing key, Pexels HTTPS download, empty results, blank query, malformed file list, oversized download preserving an existing file, and empty download preserving an existing file.
    - `Organic Cream Project/tests/test_app.py`: 4 tests for off-peak IDLE, missing-asset BLOCKED, asset-present dry-run PLAN_READY, and rejection of naive datetimes.
 
 ## Verification
 
 - Current source and test files were read back from the feature branch after commit.
-- Latest isolated Python unittest harness for the auto-shorts engine: **9/9 PASS**, 0 failures, 0 errors. The harness used local stubs for unavailable `openai` and `edge_tts` modules and mocked all HTTP calls; no external API was called.
+- Latest isolated Python unittest harness for the auto-shorts engine before Session158 additions: **9/9 PASS**, 0 failures, 0 errors. The harness used local stubs for unavailable `openai` and `edge_tts` modules and mocked all HTTP calls; no external API was called.
+- Session158 added two additional tests (HTTP error short-circuit and interrupted-stream atomicity/temporary-file cleanup). These two new tests have been committed but have **NOT RUN**; they are not included in the 9/9 result.
 - Earlier isolated campaign-planner tests: 4/4 PASS.
 - Combined selected isolated test evidence: 13/13 across separate harness runs (4 campaign planner + 9 auto-shorts).
 - This is not a full repository checkout and does not validate packaging, complete dependency installation, real SDK compatibility, integration or workflow behavior.
@@ -40,11 +41,21 @@ Current HEAD: f5c587e6a05376ae6257a25607da9eaf8b59d634
 
 ## Latest change
 
-Commit: `f5c587e6a05376ae6257a25607da9eaf8b59d634`
+Engine commit: `f5c587e6a05376ae6257a25607da9eaf8b59d634`
 - Engine blob: `a53e66d11ae27d8b7d4d4e58acf6d415beab6ba2`
-- Test blob: `703653b248c68972b9bd6f26db942c2ea5967498`
+- Session158 test commit: `8d7430d02a929f7a1765169b5542989bbb9277b4`
+- Current test blob at Session158 read-back: `be5e2fcdc3f2df1efcf2ce12c817d4d9c5926c17`
+
+## Session158 delta
+
+- Rechecked the remote branch before writing; its head matched the Session157 checkpoint commit.
+- Added two regression tests: Pexels HTTP error stops before a second request; interrupted streamed download preserves an existing target and removes the temporary `.part` file.
+- Read the updated test file back from GitHub and confirmed 11 test methods are present.
+- New tests are committed but not executed. Existing 9/9 isolated result remains scoped to the prior test set.
+- No source runtime, full repository suite, external API, merge, release, deployment or publishing was run.
+- Branch head before checkpoint documentation update: `8d7430d02a929f7a1765169b5542989bbb9277b4`.
 
 ## Acceptance
 
-Status: SOURCE IMPLEMENTED / STATIC READ-BACK VERIFIED / SELECTED ISOLATED TESTS 13/13 PASS ACROSS TWO HARNESS RUNS / FULL REPOSITORY VALIDATION PENDING.
+Status: SOURCE IMPLEMENTED / STATIC READ-BACK VERIFIED / PRIOR SELECTED ISOLATED TESTS 13/13 PASS ACROSS TWO HARNESS RUNS / 2 NEW REGRESSION TESTS ADDED BUT NOT RUN / FULL REPOSITORY VALIDATION PENDING.
 Not production-ready. No customer transactions, social publishing, merge, release or deployment was performed.
