@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import auto_shorts_engine as engine
@@ -52,6 +53,8 @@ class AutoShortsEngineTests(unittest.TestCase):
 
         self.assertEqual(get.call_args_list[0].args[0], "https://api.pexels.com/videos/search")
         self.assertEqual(get.call_args_list[1].args[0], "https://cdn.example/video.mp4")
+        search.close.assert_called_once()
+        download.close.assert_called_once()
 
     @patch.dict(os.environ, {"PEXELS_API_KEY": "test-key"}, clear=True)
     @patch.object(engine.requests, "get")
@@ -61,6 +64,40 @@ class AutoShortsEngineTests(unittest.TestCase):
         get.return_value = response
         with self.assertRaisesRegex(RuntimeError, "no matching videos"):
             engine.download_pexels_video("missing")
+        response.close.assert_called_once()
+
+    @patch.dict(os.environ, {"PEXELS_API_KEY": "test-key"}, clear=True)
+    @patch.object(engine.requests, "get")
+    def test_interrupted_download_preserves_previous_file_and_cleans_temp_file(self, get):
+        search = Mock()
+        search.json.return_value = {
+            "videos": [{
+                "video_files": [
+                    {"link": "https://cdn.example/video.mp4", "width": 640, "height": 360}
+                ]
+            }]
+        }
+        download = Mock()
+
+        def interrupted_stream(chunk_size):
+            yield b"partial-video"
+            raise engine.requests.ConnectionError("simulated network interruption")
+
+        download.iter_content.side_effect = interrupted_stream
+        get.side_effect = [search, download]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "scene.mp4"
+            target.write_bytes(b"previous-valid-video")
+
+            with self.assertRaisesRegex(engine.requests.ConnectionError, "interruption"):
+                engine.download_pexels_video("skincare", str(target))
+
+            self.assertEqual(target.read_bytes(), b"previous-valid-video")
+            self.assertEqual(sorted(path.name for path in Path(tmp).iterdir()), ["scene.mp4"])
+
+        search.close.assert_called_once()
+        download.close.assert_called_once()
 
 
 if __name__ == "__main__":
