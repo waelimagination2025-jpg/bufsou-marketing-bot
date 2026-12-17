@@ -1,4 +1,4 @@
-"""BUFSOU short-video asset preparation.
+""""BUFSOU short-video asset preparation.
 
 This module prepares a script, voice track, and stock-video source.
 Social-platform publishing is intentionally not implemented: no success is
@@ -6,6 +6,7 @@ reported unless a real, separately configured platform adapter confirms it.
 """
 import asyncio
 import os
+import tempfile
 from pathlib import Path
 
 import requests
@@ -60,8 +61,12 @@ def download_pexels_video(query: str, destination: str = "raw_scene.mp4") -> Pat
         params={"query": query, "per_page": 1},
         timeout=(10, 30),
     )
-    response.raise_for_status()
-    payload = response.json()
+    try:
+        response.raise_for_status()
+        payload = response.json()
+    finally:
+        response.close()
+
     videos = payload.get("videos") if isinstance(payload, dict) else None
     if not isinstance(videos, list) or not videos:
         raise RuntimeError("Pexels returned no matching videos")
@@ -78,25 +83,43 @@ def download_pexels_video(query: str, destination: str = "raw_scene.mp4") -> Pat
         key=lambda item: (item.get("width") or 0, item.get("height") or 0),
         reverse=True,
     )[0]
+
     video_response = requests.get(selected["link"], timeout=(10, 60), stream=True)
-    video_response.raise_for_status()
-    target = Path(destination)
-    bytes_written = 0
-    max_bytes = 100 * 1024 * 1024
-    with target.open("wb") as output:
-        for chunk in video_response.iter_content(chunk_size=1024 * 1024):
-            if not chunk:
-                continue
-            bytes_written += len(chunk)
-            if bytes_written > max_bytes:
-                output.close()
-                target.unlink(missing_ok=True)
-                raise RuntimeError("Pexels video exceeds the 100 MiB download limit")
-            output.write(chunk)
-    if bytes_written == 0:
-        target.unlink(missing_ok=True)
-        raise RuntimeError("Pexels returned an empty video file")
-    return target
+    try:
+        video_response.raise_for_status()
+        target = Path(destination)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        max_bytes = 100 * 1024 * 1024
+        bytes_written = 0
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f".{target.name}.",
+            suffix=".part",
+            dir=str(target.parent),
+        )
+        temporary_path = Path(temporary_name)
+        try:
+            with os.fdopen(descriptor, "wb") as output:
+                for chunk in video_response.iter_content(chunk_size=1024 * 1024):
+                    if not chunk:
+                        continue
+                    bytes_written += len(chunk)
+                    if bytes_written > max_bytes:
+                        raise RuntimeError("Pexels video exceeds the 100 MiB download limit")
+                    output.write(chunk)
+            if bytes_written == 0:
+                raise RuntimeError("Pexels returned an empty video file")
+            # Atomic replacement preserves any previous destination on transfer failure.
+            os.replace(temporary_path, target)
+        except Exception:
+            try:
+                os.close(descriptor)
+            except OSError:
+                pass
+            temporary_path.unlink(missing_ok=True)
+            raise
+        return target
+    finally:
+        video_response.close()
 
 
 async def run_elite_quad_video_pipeline() -> None:
