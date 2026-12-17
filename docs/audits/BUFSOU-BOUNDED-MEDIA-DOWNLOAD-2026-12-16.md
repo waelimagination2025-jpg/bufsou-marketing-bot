@@ -17,13 +17,14 @@ This isolated repair retains the parent branch's default-off external-service ga
 - Close the response on success and failure.
 - Add offline regression tests for normal streaming, declared and streamed oversize, empty response, invalid Content-Length, and preservation of pre-existing files.
 
-## Safety boundary
-- No OpenAI, Pexels, or social platform calls were made.
-- No credentials were read.
-- No media download, publishing, advertisement, customer contact, merge, release or deploy was performed.
-- The API execution gate remains disabled unless the operator explicitly sets \`ENABLE_PAID_API_CALLS=true\`; that setting is not enabled by this work.
+## Verification
+- The source file, test module, and this audit were written to the isolated branch and read back from GitHub.
+- A local temporary Python harness was populated with the exact read-back source and test contents; \`python -m unittest -v test_auto_shorts_engine\` completed **14/14 PASS**.
+- \`python -m compileall -q .\` completed with exit code 0 for the fetched source and test files in that harness.
+- The harness is not a full Git checkout and does not validate full dependency installation, workflow execution, SDK compatibility or a live API integration.
+- No OpenAI, Pexels, or social platform calls were made; no credentials were read; no media download, publishing or advertising was run.
+- No workflow/Actions run, merge, release or deployment was performed.
 
-## Verification status
-- Files were written to this isolated branch and must be read back before accepting the source change.
-- Unit tests, compileall, package installation and full repository validation are pending an available permitted Python runtime.
-- This branch is an unmerged candidate; the divergent BUFSOU repair branches remain untouched.
+## Acceptance
+Status: SOURCE IMPLEMENTED / STATIC READ-BACK VERIFIED / ISOLATED LOGIC TESTS 14/14 PASS / COMPILEALL PASS / FULL REPOSITORY AND LIVE INTEGRATION NOT VERIFIED.
+This is an unmerged candidate. The divergent BUFSOU branches remain untouched. No production or commercial readiness is asserted.
