@@ -15,11 +15,11 @@ This isolated repair retains the parent branch's default-off external-service ga
 - Create destination files exclusively; an existing destination is never overwritten.
 - Remove partial output only when the current invocation created it.
 - Close the response on success and failure.
-- Add offline regression tests for normal streaming, declared and streamed oversize, empty response, invalid Content-Length, and preservation of pre-existing files.
+- Preserve the parent branch's OpenAI response and Pexels URL-validation cases, then add offline regression tests for normal streaming, declared and streamed oversize, empty response, invalid Content-Length, non-byte chunks, response cleanup and preservation of pre-existing files.
 
 ## Verification
 - The source file, test module, and this audit were written to the isolated branch and read back from GitHub.
-- A local temporary Python harness was populated with the exact read-back source and test contents; `python -m unittest -v test_auto_shorts_engine` completed **14/14 PASS**.
+- A local temporary Python harness was populated with the exact read-back source and test contents; `python -m unittest -v test_auto_shorts_engine` completed **22/22 PASS**.
 - `python -m compileall -q .` completed with exit code 0 for the fetched source and test files in that harness.
 - The harness is not a full Git checkout and does not validate full dependency installation, workflow execution, SDK compatibility or a live API integration.
 - No OpenAI, Pexels, or social platform calls were made; no credentials were read; no media download, publishing or advertising was run.
