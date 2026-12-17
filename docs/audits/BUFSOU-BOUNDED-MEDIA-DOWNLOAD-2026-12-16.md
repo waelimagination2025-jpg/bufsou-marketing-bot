@@ -1,8 +1,8 @@
 # BUFSOU Bounded Media Download Hardening
 Date: 2026-12-16
-Repository: \`waelimagination2025-jpg/bufsou-marketing-bot\`
-Base branch: \`hardening/no-auto-paid-publishing-20261216\`
-Working branch: \`fix/bufsou-bounded-media-download-20261216\`
+Repository: `waelimagination2025-jpg/bufsou-marketing-bot`
+Base branch: `hardening/no-auto-paid-publishing-20261216`
+Working branch: `fix/bufsou-bounded-media-download-20261216`
 
 ## Scope
 This isolated repair retains the parent branch's default-off external-service gate, unique per-run output folders, HTTPS MP4 response validation, and no-publishing boundary. It addresses the remaining unbounded video download found during source review.
@@ -19,8 +19,8 @@ This isolated repair retains the parent branch's default-off external-service ga
 
 ## Verification
 - The source file, test module, and this audit were written to the isolated branch and read back from GitHub.
-- A local temporary Python harness was populated with the exact read-back source and test contents; \`python -m unittest -v test_auto_shorts_engine\` completed **14/14 PASS**.
-- \`python -m compileall -q .\` completed with exit code 0 for the fetched source and test files in that harness.
+- A local temporary Python harness was populated with the exact read-back source and test contents; `python -m unittest -v test_auto_shorts_engine` completed **14/14 PASS**.
+- `python -m compileall -q .` completed with exit code 0 for the fetched source and test files in that harness.
 - The harness is not a full Git checkout and does not validate full dependency installation, workflow execution, SDK compatibility or a live API integration.
 - No OpenAI, Pexels, or social platform calls were made; no credentials were read; no media download, publishing or advertising was run.
 - No workflow/Actions run, merge, release or deployment was performed.
