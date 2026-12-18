@@ -48,6 +48,8 @@ class AutoShortsEngineTests(unittest.TestCase):
             result = engine.download_pexels_video("skincare", target)
             self.assertEqual(str(result), target)
             self.assertEqual(Path(target).read_bytes(), b"video-bytes")
+        search.close.assert_called_once()
+        download.close.assert_called_once()
         self.assertEqual(get.call_args_list[0].args[0], "https://api.pexels.com/videos/search")
         self.assertEqual(get.call_args_list[1].args[0], "https://cdn.example/video.mp4")
 
@@ -122,6 +124,7 @@ class AutoShortsEngineTests(unittest.TestCase):
         with self.assertRaisesRegex(engine.requests.HTTPError, "429"):
             engine.download_pexels_video("skincare")
         get.assert_called_once()
+        search.close.assert_called_once()
 
     @patch.dict(os.environ, {"PEXELS_API_KEY": "test-key"}, clear=True)
     @patch.object(engine.requests, "get")
@@ -145,6 +148,7 @@ class AutoShortsEngineTests(unittest.TestCase):
                 engine.download_pexels_video("skincare", str(target))
             self.assertEqual(target.read_bytes(), b"previous-good-file")
             self.assertEqual(list(Path(tmp).glob(".*.part")), [])
+        download.close.assert_called_once()
 
 
     @patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}, clear=True)
@@ -189,6 +193,8 @@ class AutoShortsEngineTests(unittest.TestCase):
             self.assertEqual(target.read_bytes(), b"previous-good-file")
             self.assertEqual(list(Path(tmp).glob(".*.part")), [])
         self.assertEqual(get.call_count, 2)
+        search.close.assert_called_once()
+        download.close.assert_called_once()
 
 
 if __name__ == "__main__":
