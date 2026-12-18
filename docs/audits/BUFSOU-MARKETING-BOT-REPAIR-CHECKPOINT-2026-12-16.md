@@ -87,3 +87,15 @@ Not production-ready. No customer transactions, social publishing, merge, releas
 - This is not a repository-native test run, full checkout, packaging validation, external SDK integration, or production verification.
 - Publishing remains NOT CONFIGURED. No live OpenAI/Pexels calls, paid API, customer data, upload, merge, release, or deployment was performed.
 - BUFSOU remains SOURCE IMPLEMENTED / SELECTED ISOLATED READ-BACK TESTS 14/14 PASS / FULL REPOSITORY AND INTEGRATION VALIDATION PENDING.
+
+
+## Session160 follow-up — HTTP response lifecycle hardening
+
+- Additional review found that Pexels search and streamed-video response objects were not explicitly closed on every completion path.
+- Updated `auto_shorts_engine.py` so the search response closes in `finally`, and the video response closes in a nested `finally` that still runs if temporary-file cleanup raises. The video HTTP status check and destination-path handling are now inside that cleanup boundary.
+- Source fix commit: `82ede45529b58134fdd2ee1b9ad07d04b4e750b9`; source blob: `384377eb9eec18748dd3656c128405db6ebeb8f7`.
+- Updated tests to assert response closure after successful search/download, search HTTP failure, video HTTP failure, and interrupted streaming. Test commit: `9591166591709dae1be472f89a16278acd0094db`; test blob: `95f5766c9b71f32ed07e0b25501486b50b63df4f`.
+- Re-read exact current source and test files from GitHub; confirmed 14 test methods, both response-close paths in source, and corresponding assertions in tests.
+- Reconstructed the latest read-back source and tests in a temporary local harness and ran all 14 cases again: **14/14 PASS**, 0 failures, 0 errors, 0 skipped. HTTP remained mocked and OpenAI/edge_tts remained stubbed.
+- This remains an isolated exact-source-readback harness, not a repository-native full-suite, packaging, or external integration run.
+- Latest branch implementation/test head before this checkpoint update: `9591166591709dae1be472f89a16278acd0094db`.
