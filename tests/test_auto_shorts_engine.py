@@ -228,5 +228,79 @@ class AutoShortsEngineTests(unittest.TestCase):
         download.iter_content.assert_not_called()
 
 
+    @patch.dict(os.environ, {"PEXELS_API_KEY": "test-key"}, clear=True)
+    @patch.object(engine.requests, "get")
+    def test_pexels_search_close_error_is_not_ignored(self, get):
+        search = Mock()
+        search.json.return_value = {"videos": []}
+        search.close.side_effect = RuntimeError("search close failure")
+        get.return_value = search
+        with self.assertRaisesRegex(RuntimeError, "search close failure"):
+            engine.download_pexels_video("skincare")
+        search.close.assert_called_once()
+        get.assert_called_once()
+
+    @patch.dict(os.environ, {"PEXELS_API_KEY": "test-key"}, clear=True)
+    @patch.object(engine.requests, "get")
+    def test_pexels_json_error_is_not_masked_by_search_close_error(self, get):
+        search = Mock()
+        search.json.side_effect = ValueError("original JSON failure")
+        search.close.side_effect = RuntimeError("secondary close failure")
+        get.return_value = search
+        with self.assertRaisesRegex(ValueError, "original JSON failure") as raised:
+            engine.download_pexels_video("skincare")
+        self.assertTrue(any("secondary close failure" in note for note in getattr(raised.exception, "__notes__", [])))
+        search.close.assert_called_once()
+        get.assert_called_once()
+
+    @patch.dict(os.environ, {"PEXELS_API_KEY": "test-key"}, clear=True)
+    @patch.object(engine.requests, "get")
+    def test_pexels_stream_error_is_not_masked_by_video_close_error(self, get):
+        search = Mock()
+        search.json.return_value = {"videos": [{"video_files": [
+            {"link": "https://cdn.example/video.mp4", "width": 640, "height": 360}
+        ]}]}
+        download = Mock()
+
+        def interrupted_chunks():
+            yield b"partial"
+            raise engine.requests.ConnectionError("original stream failure")
+
+        download.iter_content.return_value = interrupted_chunks()
+        download.close.side_effect = RuntimeError("secondary video close failure")
+        get.side_effect = [search, download]
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "scene.mp4"
+            target.write_bytes(b"previous-good-file")
+            with self.assertRaisesRegex(engine.requests.ConnectionError, "original stream failure") as raised:
+                engine.download_pexels_video("skincare", str(target))
+            self.assertEqual(target.read_bytes(), b"previous-good-file")
+            self.assertEqual(list(Path(tmp).glob(".*.part")), [])
+            self.assertTrue(any("secondary video close failure" in note for note in getattr(raised.exception, "__notes__", [])))
+        search.close.assert_called_once()
+        download.close.assert_called_once()
+
+    @patch.dict(os.environ, {"PEXELS_API_KEY": "test-key"}, clear=True)
+    @patch.object(engine.requests, "get")
+    def test_pexels_video_close_failure_preserves_target_before_replace(self, get):
+        search = Mock()
+        search.json.return_value = {"videos": [{"video_files": [
+            {"link": "https://cdn.example/video.mp4", "width": 640, "height": 360}
+        ]}]}
+        download = Mock()
+        download.iter_content.return_value = [b"new-video"]
+        download.close.side_effect = RuntimeError("video close failure")
+        get.side_effect = [search, download]
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "scene.mp4"
+            target.write_bytes(b"previous-good-file")
+            with self.assertRaisesRegex(RuntimeError, "video close failure"):
+                engine.download_pexels_video("skincare", str(target))
+            self.assertEqual(target.read_bytes(), b"previous-good-file")
+            self.assertEqual(list(Path(tmp).glob(".*.part")), [])
+        search.close.assert_called_once()
+        download.close.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
