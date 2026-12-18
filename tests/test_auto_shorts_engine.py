@@ -147,5 +147,49 @@ class AutoShortsEngineTests(unittest.TestCase):
             self.assertEqual(list(Path(tmp).glob(".*.part")), [])
 
 
+    @patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}, clear=True)
+    @patch.object(engine, "OpenAI")
+    def test_generate_script_rejects_empty_or_non_text_content(self, openai_cls):
+        client = openai_cls.return_value
+        for content in ("   ", None, 42):
+            with self.subTest(content=content):
+                client.chat.completions.create.return_value.choices = [
+                    Mock(message=Mock(content=content))
+                ]
+                with self.assertRaisesRegex(RuntimeError, "empty or non-text"):
+                    engine.generate_script()
+
+    @patch.dict(os.environ, {"PEXELS_API_KEY": "test-key"}, clear=True)
+    @patch.object(engine.requests, "get")
+    def test_pexels_rejects_http_video_link(self, get):
+        search = Mock()
+        search.json.return_value = {"videos": [{"video_files": [
+            {"link": "http://cdn.example/video.mp4", "width": 640, "height": 360}
+        ]}]}
+        get.return_value = search
+        with self.assertRaisesRegex(RuntimeError, "no usable HTTPS"):
+            engine.download_pexels_video("skincare")
+        get.assert_called_once()
+
+    @patch.dict(os.environ, {"PEXELS_API_KEY": "test-key"}, clear=True)
+    @patch.object(engine.requests, "get")
+    def test_pexels_video_download_http_error_preserves_target(self, get):
+        search = Mock()
+        search.json.return_value = {"videos": [{"video_files": [
+            {"link": "https://cdn.example/video.mp4", "width": 640, "height": 360}
+        ]}]}
+        download = Mock()
+        download.raise_for_status.side_effect = engine.requests.HTTPError("503 unavailable")
+        get.side_effect = [search, download]
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "scene.mp4"
+            target.write_bytes(b"previous-good-file")
+            with self.assertRaisesRegex(engine.requests.HTTPError, "503"):
+                engine.download_pexels_video("skincare", str(target))
+            self.assertEqual(target.read_bytes(), b"previous-good-file")
+            self.assertEqual(list(Path(tmp).glob(".*.part")), [])
+        self.assertEqual(get.call_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
