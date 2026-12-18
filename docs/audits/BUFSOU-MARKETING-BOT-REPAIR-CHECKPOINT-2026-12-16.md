@@ -126,3 +126,12 @@ Not production-ready. No customer transactions, social publishing, merge, releas
 - Current test module has 20 methods. Executed **20/20 PASS**, 0 failures, 0 errors, 0 skipped, in an isolated read-back behavior harness using Python 3.13.5 and requests 2.32.5. All HTTP calls were mocked; OpenAI and edge_tts were stubbed.
 - The engine source copy used in the harness matched the current GitHub engine blob exactly. The locally reconstructed test module did not match the repository test blob byte-for-byte, so this is classified `ISOLATED_READBACK_BEHAVIOR`, not repository-native or byte-identical test-file execution.
 - No external API, credential, paid service, customer data, social publishing, merge, release or deployment was used. Publishing remains NOT CONFIGURED.
+
+
+## EMPIRE-Ω Session163 — checkpoint revalidation (2026-12-18)
+
+- Re-read the current branch reference and source/test files. Branch HEAD remains 71f0f0ea9ca9766cbe3fd2d3c039b30fcd746fb6.
+- Current engine blob remains 7d50501b977f2b8d7b82fa6d8af51641346e29c3; current test blob remains d1a59e27bd977181e9575baa521b60f7325b9442.
+- The current test module contains 20 test methods. Session162 reported 20/20 PASS in an isolated read-back behavior harness; this result was not rerun in Session163 and remains classified ISOLATED_READBACK_BEHAVIOR, not REPOSITORY_NATIVE.
+- Static source re-read confirms response-close precedence handling is present and the video response is explicitly closed before atomic destination replacement. The current source also preserves cleanup errors as exception notes when a primary error exists.
+- No external API call, API key, customer data, publishing, upload, payment, merge, release or deployment occurred. Publishing remains NOT CONFIGURED.
