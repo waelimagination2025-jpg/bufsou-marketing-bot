@@ -197,5 +197,36 @@ class AutoShortsEngineTests(unittest.TestCase):
         download.close.assert_called_once()
 
 
+    @patch.dict(os.environ, {"PEXELS_API_KEY": "test-key"}, clear=True)
+    @patch.object(engine.requests, "get")
+    def test_pexels_invalid_json_closes_search_response(self, get):
+        search = Mock()
+        search.json.side_effect = ValueError("invalid JSON payload")
+        get.return_value = search
+        with self.assertRaisesRegex(ValueError, "invalid JSON"):
+            engine.download_pexels_video("skincare")
+        search.close.assert_called_once()
+        get.assert_called_once()
+
+    @patch.dict(os.environ, {"PEXELS_API_KEY": "test-key"}, clear=True)
+    @patch.object(engine.requests, "get")
+    def test_pexels_invalid_destination_closes_video_response(self, get):
+        search = Mock()
+        search.json.return_value = {"videos": [{"video_files": [
+            {"link": "https://cdn.example/video.mp4", "width": 640, "height": 360}
+        ]}]}
+        download = Mock()
+        get.side_effect = [search, download]
+        with tempfile.TemporaryDirectory() as tmp:
+            blocker = Path(tmp) / "not-a-directory"
+            blocker.write_bytes(b"file blocks directory")
+            target = blocker / "scene.mp4"
+            with self.assertRaises(OSError):
+                engine.download_pexels_video("skincare", str(target))
+        search.close.assert_called_once()
+        download.close.assert_called_once()
+        download.iter_content.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
