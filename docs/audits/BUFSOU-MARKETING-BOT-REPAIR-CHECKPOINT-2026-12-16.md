@@ -99,3 +99,16 @@ Not production-ready. No customer transactions, social publishing, merge, releas
 - Reconstructed the latest read-back source and tests in a temporary local harness and ran all 14 cases again: **14/14 PASS**, 0 failures, 0 errors, 0 skipped. HTTP remained mocked and OpenAI/edge_tts remained stubbed.
 - This remains an isolated exact-source-readback harness, not a repository-native full-suite, packaging, or external integration run.
 - Latest branch implementation/test head before this checkpoint update: `9591166591709dae1be472f89a16278acd0094db`.
+
+
+## Session161 targeted response-lifecycle verification — 2026-12-18
+
+- Re-read the current engine and tests from the feature branch. Branch HEAD before this checkpoint update: `151d02747b6e1ba6952fc609a8c977c63ec94837`.
+- Added two meaningful regression tests:
+  - malformed Pexels JSON raises and closes the search response;
+  - invalid destination parent fails before streaming and closes both search and video responses.
+- Test commit: `151d02747b6e1ba6952fc609a8c977c63ec94837`. Test blob: `c93cb0fec5dd3e503e2753f3e77c0a37e3cf4139`. Current test file contains **16 test methods**.
+- Executed a focused isolated Python harness against the read-back Pexels download function for 10 behaviors: successful atomic replacement, malformed JSON, HTTP-only link rejection, search HTTP error, video HTTP error, invalid destination, empty body, interrupted stream, byte limit, and malformed video-file-list shape. Result: **10/10 PASS**, 0 failures, 0 errors, 0 skipped.
+- The 10-case harness used mocked HTTP responses and temporary files only. It was not the repository's 16-test unittest module and did not test OpenAI SDK execution, packaging, external services, or publishing.
+- Session160's earlier 14/14 isolated harness remains historical evidence for the previous 14-case suite. The current suite has 16 methods; do not claim 16/16 until all 16 are executed against the current source/test read-back.
+- No external API, API key, customer data, social-platform upload, merge, release, or deployment was used. Publishing remains NOT CONFIGURED.
