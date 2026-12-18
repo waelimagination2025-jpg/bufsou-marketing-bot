@@ -112,3 +112,17 @@ Not production-ready. No customer transactions, social publishing, merge, releas
 - The 10-case harness used mocked HTTP responses and temporary files only. It was not the repository's 16-test unittest module and did not test OpenAI SDK execution, packaging, external services, or publishing.
 - Session160's earlier 14/14 isolated harness remains historical evidence for the previous 14-case suite. The current suite has 16 methods; do not claim 16/16 until all 16 are executed against the current source/test read-back.
 - No external API, API key, customer data, social-platform upload, merge, release, or deployment was used. Publishing remains NOT CONFIGURED.
+
+
+## Session162 response-close failure precedence hardening — 2026-12-18
+
+- Recovered current branch head before this checkpoint update: `ed8417c14f132e409f07a51750c68951dad2f013`.
+- Identified and fixed a cleanup-precedence defect: a failing HTTP `close()` could mask an earlier JSON/stream exception; video output could be atomically replaced before response close succeeded.
+- Added `_close_response` and `_add_cleanup_note`: cleanup failures are attached as exception notes when a primary failure already exists; when no primary failure exists, a close failure remains visible.
+- The streamed-video response is now closed successfully before `os.replace`. If close fails, the temporary file is removed and the existing target remains unchanged.
+- Added four regression tests: search-close failure is surfaced; JSON failure is not masked by search-close failure; stream failure is not masked by video-close failure; and video-close failure prevents destination replacement.
+- Source commit: `7c9c8b88ed83c69ec5b234b4f7f6eed16fd870cc`; source blob: `7d50501b977f2b8d7b82fa6d8af51641346e29c3`.
+- Test commit: `ed8417c14f132e409f07a51750c68951dad2f013`; test blob: `d1a59e27bd977181e9575baa521b60f7325b9442`.
+- Current test module has 20 methods. Executed **20/20 PASS**, 0 failures, 0 errors, 0 skipped, in an isolated read-back behavior harness using Python 3.13.5 and requests 2.32.5. All HTTP calls were mocked; OpenAI and edge_tts were stubbed.
+- The engine source copy used in the harness matched the current GitHub engine blob exactly. The locally reconstructed test module did not match the repository test blob byte-for-byte, so this is classified `ISOLATED_READBACK_BEHAVIOR`, not repository-native or byte-identical test-file execution.
+- No external API, credential, paid service, customer data, social publishing, merge, release or deployment was used. Publishing remains NOT CONFIGURED.
