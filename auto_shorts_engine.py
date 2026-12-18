@@ -65,8 +65,11 @@ def download_pexels_video(query: str, destination: str = "raw_scene.mp4") -> Pat
         params={"query": query.strip(), "per_page": 1},
         timeout=(10, 30),
     )
-    response.raise_for_status()
-    payload = response.json()
+    try:
+        response.raise_for_status()
+        payload = response.json()
+    finally:
+        response.close()
     videos = payload.get("videos") if isinstance(payload, dict) else None
     if not isinstance(videos, list) or not videos or not isinstance(videos[0], dict):
         raise RuntimeError("Pexels returned no matching videos")
@@ -87,12 +90,11 @@ def download_pexels_video(query: str, destination: str = "raw_scene.mp4") -> Pat
         reverse=True,
     )[0]
     video_response = requests.get(selected["link"], timeout=(10, 60), stream=True)
-    video_response.raise_for_status()
-
-    target = Path(destination)
     temporary_path = None
     bytes_written = 0
     try:
+        video_response.raise_for_status()
+        target = Path(destination)
         with tempfile.NamedTemporaryFile(
             mode="wb", prefix=f".{target.name}.", suffix=".part",
             dir=str(target.parent), delete=False,
@@ -113,8 +115,11 @@ def download_pexels_video(query: str, destination: str = "raw_scene.mp4") -> Pat
         temporary_path = None
         return target
     finally:
-        if temporary_path is not None:
-            temporary_path.unlink(missing_ok=True)
+        try:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
+        finally:
+            video_response.close()
 
 
 async def run_elite_quad_video_pipeline() -> None:
