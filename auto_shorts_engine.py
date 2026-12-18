@@ -55,6 +55,21 @@ def generate_script() -> str:
     return content.strip()
 
 
+def _add_cleanup_note(primary_error, action: str, cleanup_error: Exception) -> None:
+    add_note = getattr(primary_error, "add_note", None)
+    if callable(add_note):
+        add_note(f"{action} also failed: {type(cleanup_error).__name__}: {cleanup_error}")
+
+
+def _close_response(response, primary_error=None) -> None:
+    try:
+        response.close()
+    except Exception as close_error:
+        if primary_error is None:
+            raise
+        _add_cleanup_note(primary_error, "HTTP response close", close_error)
+
+
 def download_pexels_video(query: str, destination: str = "raw_scene.mp4") -> Path:
     if not isinstance(query, str) or not query.strip():
         raise ValueError("A non-empty video search query is required")
@@ -68,8 +83,11 @@ def download_pexels_video(query: str, destination: str = "raw_scene.mp4") -> Pat
     try:
         response.raise_for_status()
         payload = response.json()
-    finally:
-        response.close()
+    except BaseException as primary_error:
+        _close_response(response, primary_error)
+        raise
+    else:
+        _close_response(response)
     videos = payload.get("videos") if isinstance(payload, dict) else None
     if not isinstance(videos, list) or not videos or not isinstance(videos[0], dict):
         raise RuntimeError("Pexels returned no matching videos")
@@ -92,6 +110,7 @@ def download_pexels_video(query: str, destination: str = "raw_scene.mp4") -> Pat
     video_response = requests.get(selected["link"], timeout=(10, 60), stream=True)
     temporary_path = None
     bytes_written = 0
+    response_close_attempted = False
     try:
         video_response.raise_for_status()
         target = Path(destination)
@@ -111,15 +130,22 @@ def download_pexels_video(query: str, destination: str = "raw_scene.mp4") -> Pat
             os.fsync(output.fileno())
         if bytes_written == 0:
             raise RuntimeError("Pexels returned an empty video file")
+
+        # Close successfully before replacing an existing destination.
+        response_close_attempted = True
+        video_response.close()
         os.replace(temporary_path, target)
         temporary_path = None
         return target
-    finally:
-        try:
-            if temporary_path is not None:
+    except BaseException as primary_error:
+        if temporary_path is not None:
+            try:
                 temporary_path.unlink(missing_ok=True)
-        finally:
-            video_response.close()
+            except Exception as cleanup_error:
+                _add_cleanup_note(primary_error, "temporary-file cleanup", cleanup_error)
+        if not response_close_attempted:
+            _close_response(video_response, primary_error)
+        raise
 
 
 async def run_elite_quad_video_pipeline() -> None:
