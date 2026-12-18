@@ -72,3 +72,18 @@ Not production-ready. No customer transactions, social publishing, merge, releas
 - GETF review confirmed Wave41 QA requires 20 workbook files and LibreOffice; its workflow installs LibreOffice and executes build/QA but GitHub Actions quota remains externally blocked. The QA script fails closed if workbook scope or LibreOffice resolution is missing. No XLSX builder/QA was run because of the owner gate.
 - OmniSuite review confirmed 8 seed-config Vitest cases, including whitespace-only and Unicode code-point password length checks; test runner/build/database operations were not run. PR #11 remains draft/open/unmerged.
 - No merge, release, deployment, production DB access, or publishing occurred.
+
+
+## Session160 delta — 2026-12-18
+
+- Re-read the source, test file, and branch head from GitHub before making changes.
+- Added three regression tests to `tests/test_auto_shorts_engine.py`:
+  1. OpenAI completion content that is whitespace-only, `None`, or non-text is rejected.
+  2. An HTTP-only Pexels video candidate is rejected before a download request.
+  3. An HTTP error on the actual video-download request preserves an existing destination and creates no temporary `.part` file.
+- Session160 test commit: `9703f4c5899a5cf68f5f981f8dec2736d24ce0b8`.
+- Read back the updated test file from GitHub: 14 test methods are present.
+- Executed all 14 read-back test behaviors in an isolated temporary Python harness reconstructed from the exact read-back engine and test source. Result: **14/14 PASS**, 0 failures, 0 errors, 0 skipped. HTTP requests were mocked; OpenAI and edge_tts imports were stubbed; no API keys or external calls were used.
+- This is not a repository-native test run, full checkout, packaging validation, external SDK integration, or production verification.
+- Publishing remains NOT CONFIGURED. No live OpenAI/Pexels calls, paid API, customer data, upload, merge, release, or deployment was performed.
+- BUFSOU remains SOURCE IMPLEMENTED / SELECTED ISOLATED READ-BACK TESTS 14/14 PASS / FULL REPOSITORY AND INTEGRATION VALIDATION PENDING.
